@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RASIK（ラシク）</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        #chat-container {
+            width: 100%;
+            max-width: 600px;
+            height: 80vh;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #header {
+            background: #007bff;
+            color: white;
+            padding: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-align: center;
+        }
+        #messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .message {
+            max-width: 75%;
+            padding: 10px 15px;
+            border-radius: 18px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            word-break: break-all;
+        }
+        .message.my-messages {
+            background-color: #007bff;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 2px;
+        }
+        .message.other-messages {
+            background-color: #e4e6eb;
+            color: black;
+            align-self: flex-start;
+            border-bottom-left-radius: 2px;
+        }
+        #input-container {
+            display: flex;
+            padding: 15px;
+            border-top: 1px solid #e4e6eb;
+            background: #fff;
+        }
+        #message-input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 1px solid #ccd0d5;
+            border-radius: 20px;
+            outline: none;
+            font-size: 1rem;
+        }
+        #send-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 0 20px;
+            margin-left: 10px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        #send-btn:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+
+<div id="chat-container">
+    <div id="header">匿名チャットルーム</div>
+    <div id="messages"></div>
+    <div id="input-container">
+        <input type="text" id="message-input" placeholder="メッセージを入力..." autocomplete="off">
+        <button id="send-btn">送信</button>
+    </div>
+</div>
+
+<!-- Firebase SDK の読み込み -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // ⚠️ あなたの Firebase プロジェクトのコンフィグに置き換えてください
+const firebaseConfig = {
+  apiKey: "AIzaSyDxDQsyodW8UUWPPxhe3--3AWmlu34uyOQ",
+  authDomain: "prj1015-1227.firebaseapp.com",
+  projectId: "prj1015-1227",
+  storageBucket: "prj1015-1227.firebasestorage.app",
+  messagingSenderId: "565532703596",
+  appId: "1:565532703596:web:b8bd0c1bd2a607af5d1149"
+};
+
+    // Firebaseの初期化
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // 匿名ユーザー用の簡易的なランダムIDを生成（セッション中のみ維持）
+    const myId = Math.random().toString(36).substring(2, 9);
+
+    const messagesContainer = document.getElementById('messages');
+    const messageInput = document.getElementById('message-input');
+    const sendBtn = document.getElementById('send-btn');
+
+    // メッセージの送信
+    async function sendMessage() {
+        const text = messageInput.value.trim();
+        if (text === '') return;
+
+        try {
+            await addDoc(collection(db, "chat_messages"), {
+                senderId: myId,
+                text: text,
+                createdAt: serverTimestamp()
+            });
+            messageInput.value = '';
+        } catch (error) {
+            console.error("メッセージの送信に失敗しました: ", error);
+        }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    messageInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendMessage();
+    });
+
+    // メッセージのリアルタイム受信受信
+    const q = query(collection(db, "chat_messages"), orderBy("createdAt", "asc"));
+    onSnapshot(q, (snapshot) => {
+        messagesContainer.innerHTML = '';
+        snapshot.forEach((doc) => {
+            const data = doc.data();
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message');
+            
+            // 自分が送ったか他人が送ったかで色分け
+            if (data.senderId === myId) {
+                messageElement.classList.add('my-messages');
+            } else {
+                messageElement.classList.add('other-messages');
+            }
+            
+            messageElement.textContent = data.text;
+            messagesContainer.appendChild(messageElement);
+        });
+        // 常に最新のメッセージ（一番下）にスクロール
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    });
+</script>
+
+</body>
+</html>
